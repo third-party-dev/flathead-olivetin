@@ -85,3 +85,28 @@ SKIP_REAL=1 test/test.sh     # do not start the real OliveTin (T10, T10b, T11)
 T1-T8 test the config editor with the shipped busybox awk, T9 the script flow in dry-run mode,
 T10 starts OliveTin and fetches its web UI, T10b checks that a group TERM cleans up, T12 runs in an
 image with no shell (podman or docker). aarch64 files are built but not run by the tests.
+
+## Version and releases
+
+The version of flathead-olivetin itself is the `VERSION` file (`X.Y.Z`); it is embedded as the data
+entry `olivetin_version` (`flathead extract olivetin_version -` prints it with the OliveTin and
+flathead versions used). `./bump-version.sh X.Y.Z` sets it.
+
+`./build.sh` also writes `dist/release/`: one `flathead-olivetin-ARCH-VERSION.tar.gz` per file (holding
+the single executable) and `SHA256SUMS`. `EXPECT_VERSION=x.y.z ./build.sh` fails if `VERSION` differs.
+
+GitHub Actions (`.github/workflows/build.yml`):
+
+- a push to the branch `publish` builds, tests (x86_64) and uploads the files as a workflow artifact;
+- a push of a tag starting with `v` does the same and publishes a GitHub release with the
+  `.tar.gz` files and `SHA256SUMS`. The build fails unless `VERSION` equals the tag without the `v`.
+
+```sh
+./bump-version.sh 0.1.1 && ./build.sh && test/test.sh
+git add -A && git commit -m "Release 0.1.1"
+git tag -a v0.1.1 -m "flathead-olivetin 0.1.1" && git push origin main v0.1.1
+```
+
+Each CI build downloads the latest flathead and OliveTin releases; set `FLATHEAD_TAG` and
+`OLIVETIN_TAG` in the workflow's `env` to pin them. To redo a tag: delete the GitHub release first, then
+`git push origin --delete v0.1.1` and `git tag -d v0.1.1`.

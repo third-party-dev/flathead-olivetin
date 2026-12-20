@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+    branches: [publish]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Creating a release needs write access to repository contents. (The
+    # workflow default above stays read-only.)
+    permissions:
+      contents: write
+    env:
+      # Only used for api.github.com requests (rate limits); see build.sh.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Downloads the latest flathead and OliveTin releases (OliveTin is checked
+      # against its checksums.txt). Pin with FLATHEAD_TAG / OLIVETIN_TAG for a
+      # reproducible build. On a tag, the build fails unless VERSION says the tag's version.
+      - name: Build
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then export EXPECT_VERSION="${GITHUB_REF_NAME#v}"; fi
+          ./build.sh
+
+      # Includes starting the real OliveTin and an image with no shell (docker/podman).
+      - name: Tests (host architecture)
+        run: test/test.sh out/flathead-olivetin-x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flathead-olivetin
+          path: |
+            dist/release/*.tar.gz
+            dist/release/SHA256SUMS
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/release/*.tar.gz
+            dist/release/SHA256SUMS

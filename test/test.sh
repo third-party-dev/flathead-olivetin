@@ -92,6 +92,10 @@ if [ "$(id -u)" != 0 ]; then
 fi
 [ $r = 0 ] && ok "T8 missing / read-only config: error, nothing created or changed" || bad "T8"
 
+v=$("$FH" extract olivetin_version - 2>&1)
+if echo "$v" | grep -q '^flathead-olivetin [0-9][0-9.]*$' && echo "$v" | grep -q '^OliveTin ' && [ "$(sed -n 1p VERSION | tr -d ' \t\r')" = "$(echo "$v" | sed -n 's/^flathead-olivetin //p')" ]
+then ok "T0 olivetin_version entry matches VERSION"; else bad "T0" "$v"; fi
+
 echo "== script flow (dry run)"
 dry() { "$FH" run --dry-run olivetin "$@" 2>&1; }
 mine() { ls -d /dev/shm/flathead.[0-9]* /tmp/flathead.[0-9]* "/run/user/$(id -u)"/flathead.[0-9]* 2>/dev/null; }

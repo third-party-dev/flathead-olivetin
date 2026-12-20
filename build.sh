@@ -4,6 +4,8 @@
 #   ./build.sh [--flathead-dir DIR] [--olivetin-tarball FILE]... [--olivetin-config FILE] [x86_64] [aarch64]
 #
 # Output (out/): flathead-olivetin-ARCH, SHA256SUMS, flathead-inputs.txt, olivetin-inputs.txt
+# and dist/release/: one flathead-olivetin-ARCH-VERSION.tar.gz per file + SHA256SUMS.
+# VERSION (file) is this project's version; EXPECT_VERSION=x.y.z (env) fails the build if it differs.
 #
 # flathead inputs (flathead.sh and flathead-full-ARCH): the directory given by
 #   --flathead-dir / FLATHEAD_DIR (e.g. a flathead checkout's build/); if none or unusable,
@@ -38,6 +40,16 @@ while [ $# -gt 0 ]; do
 	esac
 done
 if [ -n "$OT_CONFIG" ] && [ ! -r "$OT_CONFIG" ]; then echo "$OT_CONFIG: cannot read" >&2; exit 1; fi
+
+FO_VERSION=$(sed -n '1p' VERSION | tr -d ' \t\r')
+case $FO_VERSION in
+[0-9]*.[0-9]*.[0-9]*) ;;
+*) echo "VERSION must look like X.Y.Z, got '$FO_VERSION'" >&2; exit 1 ;;
+esac
+if [ -n "${EXPECT_VERSION:-}" ] && [ "$EXPECT_VERSION" != "$FO_VERSION" ]; then
+	echo "VERSION is $FO_VERSION, expected $EXPECT_VERSION" >&2; exit 1
+fi
+echo "== flathead-olivetin $FO_VERSION"
 
 mkdir -p cache out
 W=$(mktemp -d)
@@ -225,10 +237,12 @@ for a in $ARCHES; do
 	$FH embed -b "$out" -l "$x/olivetin.license" olivetin_bin "$top/OliveTin"
 	$FH embed -b "$out" -t data olivetin_assets "$x/olivetin_assets.tar.gz"
 	$FH embed -b "$out" olivetin scripts/olivetin.sh
+	printf 'flathead-olivetin %s\nOliveTin %s\nflathead %s\n' "$FO_VERSION" "$ver" "${FL_TAG:-local}" > "$x/version.txt"
+	$FH embed -b "$out" -t data olivetin_version "$x/version.txt"
 	if [ -n "$OT_CONFIG" ]; then $FH embed -b "$out" -t data olivetin_config "$OT_CONFIG"; fi
 
 	# the index is plain text near the end of the file: works for any architecture
-	names="olivetin_bin olivetin_assets olivetin"
+	names="olivetin_bin olivetin_assets olivetin olivetin_version"
 	if [ -n "$OT_CONFIG" ]; then names="$names olivetin_config"; fi
 	for n in $names; do
 		tail -c 65536 "$out" | LC_ALL=C awk -v n="$n" '$1 == n { f = 1 } END { exit !f }' ||
@@ -242,4 +256,14 @@ for a in $ARCHES; do
 done
 
 (cd out && sha256sum flathead-olivetin-* > SHA256SUMS)
+
+# dist/release: one deterministic tar.gz per file, holding that single executable
+mkdir -p dist/release
+rm -f dist/release/*.tar.gz dist/release/SHA256SUMS
+for a in $ARCHES; do
+	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -C out -cf - "flathead-olivetin-$a" |
+		gzip -n -9 > "dist/release/flathead-olivetin-$a-$FO_VERSION.tar.gz"
+done
+(cd dist/release && sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS)
+echo "== dist/release ($FO_VERSION)"; ls -l dist/release | awk 'NR>1 { print "  " $5, $9 }'
 echo "== done"
