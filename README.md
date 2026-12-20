@@ -92,8 +92,10 @@ The version of flathead-olivetin itself is the `VERSION` file (`X.Y.Z`); it is e
 entry `olivetin_version` (`flathead extract olivetin_version -` prints it with the OliveTin and
 flathead versions used). `./bump-version.sh X.Y.Z` sets it.
 
-`./build.sh` also writes `dist/release/`: one `flathead-olivetin-ARCH-VERSION.tar.gz` per file (holding
-the single executable) and `SHA256SUMS`. `EXPECT_VERSION=x.y.z ./build.sh` fails if `VERSION` differs.
+`./build.sh` also writes `dist/release/`: per architecture one tar.gz holding the executable and a
+`VERSIONS` file, named `flathead-olivetin-ARCH-VERSION-olivetin-OLIVETIN-flathead-FLATHEAD.tar.gz`
+(for example `flathead-olivetin-x86_64-0.1.0-olivetin-3000.24.2-flathead-0.5.1.tar.gz`; a
+user-supplied OliveTin archive shows as `olivetin-custom`), and `SHA256SUMS`. `EXPECT_VERSION=x.y.z ./build.sh` fails if `VERSION` differs.
 
 GitHub Actions (`.github/workflows/build.yml`):
 

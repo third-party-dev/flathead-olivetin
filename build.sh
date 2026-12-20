@@ -4,7 +4,8 @@
 #   ./build.sh [--flathead-dir DIR] [--olivetin-tarball FILE]... [--olivetin-config FILE] [x86_64] [aarch64]
 #
 # Output (out/): flathead-olivetin-ARCH, SHA256SUMS, flathead-inputs.txt, olivetin-inputs.txt
-# and dist/release/: one flathead-olivetin-ARCH-VERSION.tar.gz per file + SHA256SUMS.
+# and dist/release/: per architecture one tar.gz (the executable + a VERSIONS file) named
+# flathead-olivetin-ARCH-VERSION-olivetin-OLIVETIN-flathead-FLATHEAD.tar.gz, plus SHA256SUMS.
 # VERSION (file) is this project's version; EXPECT_VERSION=x.y.z (env) fails the build if it differs.
 #
 # flathead inputs (flathead.sh and flathead-full-ARCH): the directory given by
@@ -205,6 +206,9 @@ license_for() { # OUT ARCH VERSION TOPDIR
 resolve_flathead
 EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || date +%s)}
 
+mkdir -p dist/release
+rm -f dist/release/*.tar.gz dist/release/SHA256SUMS
+
 for a in $ARCHES; do
 	fl_need "$a"
 	FH="sh $FL_DIR/flathead.sh"
@@ -212,7 +216,9 @@ for a in $ARCHES; do
 
 	OT_TB=
 	case $a in x86_64) OT_TB=$TB_x86_64 ;; aarch64) OT_TB=$TB_aarch64 ;; esac
+	TB_USED=
 	if [ -n "$OT_TB" ]; then
+		TB_USED=$OT_TB
 		ver="user-supplied archive, SHA-256 $(sha "$OT_TB")"
 	else
 		ot_download "$a"
@@ -253,17 +259,21 @@ for a in $ARCHES; do
 		"./$out" license olivetin_bin | grep -q 'GNU AFFERO' || { echo "$out: license is not embedded" >&2; exit 1; }
 	fi
 	echo "built $out ($(wc -c < "$out") bytes; OliveTin $ver)"
+
+	# dist/release: a deterministic tar.gz holding the executable and a VERSIONS file. The file
+	# name says which OliveTin and flathead were used ("custom" = a user-supplied OliveTin archive).
+	fl_v=$($FH --version | awk '{ print $NF }')
+	if [ -n "$TB_USED" ]; then ot_v=custom; else ot_v=$ver; fi
+	pkg="flathead-olivetin-$a-$FO_VERSION-olivetin-$(echo "$ot_v" | tr -c 'A-Za-z0-9._\n-' _)-flathead-$(echo "$fl_v" | tr -c 'A-Za-z0-9._\n-' _)"
+	mkdir "$x/pkg"
+	cp "$out" "$x/pkg/flathead-olivetin-$a"
+	{ echo "flathead-olivetin $FO_VERSION ($a)"; echo "OliveTin $ver"; echo "flathead $fl_v (${FL_TAG:-local directory})"; } > "$x/pkg/VERSIONS"
+	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -C "$x/pkg" -cf - "flathead-olivetin-$a" VERSIONS |
+		gzip -n -9 > "dist/release/$pkg.tar.gz"
 done
 
 (cd out && sha256sum flathead-olivetin-* > SHA256SUMS)
 
-# dist/release: one deterministic tar.gz per file, holding that single executable
-mkdir -p dist/release
-rm -f dist/release/*.tar.gz dist/release/SHA256SUMS
-for a in $ARCHES; do
-	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -C out -cf - "flathead-olivetin-$a" |
-		gzip -n -9 > "dist/release/flathead-olivetin-$a-$FO_VERSION.tar.gz"
-done
 (cd dist/release && sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS)
 echo "== dist/release ($FO_VERSION)"; ls -l dist/release | awk 'NR>1 { print "  " $5, $9 }'
 echo "== done"
