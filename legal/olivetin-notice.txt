@@ -1,0 +1,30 @@
+
+================================================================================
+Additional notices for the "olivetin_bin" entry
+(added by the flathead-olivetin build; not part of the license text above)
+================================================================================
+
+What this entry is
+  The "olivetin_bin" entry is OliveTin @VERSION@ for Linux/@ARCH@, unmodified,
+  taken from the official release archive published by the OliveTin project,
+  https://github.com/OliveTin/OliveTin/releases . It is licensed under the GNU
+  Affero General Public License v3 (the text above). The web UI files of the
+  same release are stored, unmodified, in the "olivetin_assets" entry (a
+  gzip-compressed tar archive of the release's webui/ directory).
+
+Source code
+  The complete corresponding source of the official releases is published by
+  the OliveTin project at https://github.com/OliveTin/OliveTin . When @VERSION@
+  names a release tag, that release's source is
+  https://github.com/OliveTin/OliveTin/tree/@VERSION@ .
+  flathead-olivetin does not modify OliveTin or link it into other code. It is a
+  separate file in the payload, run as a separate program.
+
+Replacing OliveTin
+  The entries are ordinary entries and can be replaced with builds of your own:
+
+    flathead embed -o NEWFILE olivetin_bin ./your-OliveTin
+    flathead embed -o NEWFILE olivetin_assets ./your-webui.tar.gz   (a tar.gz holding webui/)
+
+No warranty; this text is information supplied with the software and is not
+legal advice.
